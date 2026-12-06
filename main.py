@@ -5,6 +5,12 @@ Deterministic: no network, fixed layout, same bytes on every run.
 Output: /output/entry.png when that directory exists, else ./entry.png.
 """
 import os
+import sys
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+if BASE not in sys.path:
+    sys.path.insert(0, BASE)
+
 from PIL import Image, ImageDraw, ImageFont
 
 W = H = 1024
@@ -23,7 +29,13 @@ SERIF_B = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
 
 
 def font(path, size):
-    return ImageFont.truetype(path, size)
+    try:
+        return ImageFont.truetype(path, size)
+    except Exception:
+        try:
+            return ImageFont.load_default(size=size)
+        except TypeError:
+            return ImageFont.load_default()
 
 
 def wrap(draw, text, fnt, max_w):
@@ -105,8 +117,17 @@ def main():
         d.text((36, ly), line, font=font(SANS, 17), fill=MUTED)
         ly += 23
 
-    out = "/output/entry.png" if os.path.isdir("/output") else "entry.png"
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    try:
+        os.makedirs(out_dir, exist_ok=True)
+    except Exception:
+        out_dir = BASE
+    out = os.path.join(out_dir, "entry.png")
     img.save(out, "PNG", optimize=True)
+    try:
+        os.chmod(out, 0o644)
+    except Exception:
+        pass
     print("wrote", out, os.path.getsize(out), "bytes")
 
 
